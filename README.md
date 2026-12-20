@@ -41,6 +41,25 @@ Points clés :
 - Réduction du RMSE privé de 16.570 à 3.535 (-78,7 %) sur la soumission officielle retenue dans les délais.
 - Meilleure itération post-deadline : 3.501 (-78,9 % par rapport à la baseline).
 - Cohérence très forte entre les scores publics et privés, confirmant l'absence de surapprentissage et la robustesse de la validation croisée GroupKFold par patient.
+## Architecture du modèle final (`ParkinsonStack.py`)
+
+Un modèle « une ligne = une visite » plafonne autour de **7.4 – 7.6 RMSE**. En exploitant le fait que chaque patient dispose de 4 à 12 visites et que la trajectoire du score *true OFF* évolue presque linéairement avec l'âge, le modèle final (`ParkinsonStack`, estimateur scikit-learn anti-fuite) combine :
+
+* **Modèle de mesure et *de-attenuation* :** correction du retrait vers la moyenne (pente ~0.77) avant le lissage.
+* **Modèle de *prior* :** estimation de base sans utiliser les mesures `on`/`off`.
+* **Correction des biais évaluateurs hors-pli :** retrait des effets fixes liés aux ~50 évaluateurs (biais allant de −10 à +2 points sur `off`).
+* **Lissage longitudinal par patient :** droite, parabole, noyau gaussien et régression locale le long de l'âge.
+* **Droite bayésienne hiérarchique par patient :** prise en compte de l'hétéroscédasticité (bruit qui augmente avec le score).
+* **Stacking final :** combinaison linéaire positive de 2 `HistGradientBoostingRegressor` (cible brute et racine carrée), `Ridge` et `XGBoost` (si installé).
+
+## Exécution
+
+```bash
+# Vérifier la connexion à Skore Hub
+python ParkinsonStack.py --skore-test
+
+# Validation par patient (holdout 20%), envoi du rapport Skore et génération du CSV
+REPORT_KEY=10_stack python ParkinsonStack.py
 ## Outils et technologies
 - Python (Pandas, NumPy, scikit-learn)
 - Notebooks Jupyter
